@@ -42,17 +42,19 @@ The IP Makefile generates the jobs from the targets of the core:
 make ci_generate     # after adding, renaming or removing a sim_*, lint_* or syn_* target
 ```
 
+A build-only target (elaboration, no check) starts with `_` (`_sim_<name>`): it gets no job and is not in `make nonreg_sim`, run it by hand with `make _sim_<name>`.
+
 This writes one job per target, plus the `badges` job, between the `#<GENERATE_BEGIN>` and `#<GENERATE_END>` markers of `.github/workflows/ci.yml`:
 
 ```yaml
 jobs:
-  sim_basic:
+  sim_basic_single:
     uses: deuskane/asylum-ci/.github/workflows/vhdl-ci.yml@main
     with:
-      name: sim_basic                 # FuseSoC target, run as `make sim_basic`
+      name: sim_basic_single          # FuseSoC target, run as `make sim_basic_single`
 
   badges:
-    needs: [sim_basic, lint_ghdl, syn_default]
+    needs: [sim_basic_single, lint_ghdl, syn_default]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
@@ -100,10 +102,10 @@ GHDL, Yosys and FuseSoC do not need to be installed on the host: run the targets
 
 ```sh
 docker run --rm -v "$PWD":/workspace -w /workspace ghcr.io/deuskane/asylum-env:latest \
-  bash -c "fusesoc library add https://github.com/deuskane/asylum-cores --global && make sim_basic CI=true"
+  bash -c "fusesoc library add https://github.com/deuskane/asylum-cores --global && make CI=true"
 ```
 
-`CI=true` disables the waveform dump, as in the CI. [docker/Makefile](docker/Makefile) builds and opens the image locally:
+`make` alone runs the default `TARGET` of `mk/defs.mk` (`make <target>` for another one). `CI=true` disables the waveform dump, as in the CI. [docker/Makefile](docker/Makefile) builds and opens the image locally:
 
 | Rule | Description |
 |---|---|
