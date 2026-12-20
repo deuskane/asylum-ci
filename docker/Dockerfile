@@ -8,6 +8,10 @@ ARG GHDL_YOSYS_PLUGIN_COMMIT=07a30ed39fb6a078f1bf7e9e88ce9ed712380ec2
 ARG ASYLUM_UTILS_GENERATORS_COMMIT=bc32be8eaf50163bc04bfc48cd1604c9f30e7fc8
 # sky130_fd_sc_hd standard cells (FOSSi Foundation, Apache-2.0)
 ARG SKY130_FD_SC_HD_COMMIT=9cb2d7cb8ed4619094263614039a61b6b2d22a88
+# OpenSTA (static timing analysis, GPL-3.0) : commit of 2026-12-18 (version 3.2.0)
+ARG OPENSTA_COMMIT=cff148051c1ac0eef12cebe16b2bef7ff78ae849
+# CUDD (BDD package needed by OpenSTA, BSD) : commit of the tag 3.0.0
+ARG CUDD_COMMIT=f54f533303640afd5dbe47a05ebeabb3066f2a25
 
 #======================================================
 # Build stage : GHDL plugin for Yosys (ghdl.so)
@@ -57,6 +61,50 @@ RUN git clone https://github.com/deuskane/asylum-utils-generators.git /asylum-ut
 RUN cd /asylum-utils-generators && \
     CC=gcc-9 ./scripts/build_toolchain.sh -s -i /opt && \
     ./scripts/build_toolchain.sh -p -i /opt
+
+#======================================================
+# Build stage : OpenSTA
+# (only the sta binary is copied in the image : CUDD is linked statically,
+# the Tcl files of OpenSTA are built in)
+#======================================================
+FROM ${GHDL_IMAGE} AS opensta
+ARG OPENSTA_COMMIT
+ARG CUDD_COMMIT
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      ca-certificates \
+      git \
+      g++ \
+      make \
+      cmake \
+      file \
+      bison \
+      flex \
+      libfl-dev \
+      swig \
+      tcl-dev \
+      libeigen3-dev \
+      zlib1g-dev
+
+# CUDD : static library in /opt/cudd (touch : the clone gives the generated
+# autotools files the date of their sources, make would regenerate them)
+RUN git clone https://github.com/cuddorg/cudd.git /cudd && \
+    cd /cudd && \
+    git checkout ${CUDD_COMMIT} && \
+    touch aclocal.m4 && sleep 1 && touch configure Makefile.in config.h.in && \
+    ./configure --prefix=/opt/cudd && \
+    make -j"$(nproc)" && \
+    make install
+
+# OpenSTA : /opt/opensta/bin/sta (unit tests not built : they need GTest)
+RUN git clone https://github.com/The-OpenROAD-Project/OpenSTA.git /OpenSTA && \
+    cd /OpenSTA && \
+    git checkout ${OPENSTA_COMMIT} && \
+    cmake -B build -DCUDD_DIR=/opt/cudd -DCMAKE_INSTALL_PREFIX=/opt/opensta \
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF && \
+    make -C build -j"$(nproc)" && \
+    make -C build install
 
 #======================================================
 # Start distrib
@@ -152,6 +200,17 @@ ADD --chmod=644 --checksum=sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10
     ${SKY130_FD_SC_HD_URL}/LICENSE /opt/asic/sky130_fd_sc_hd.LICENSE
 
 ENV ASIC_LIBERTY=/opt/asic/sky130_fd_sc_hd__tt_025C_1v80.lib
+
+#======================================================
+# Static timing analysis : OpenSTA (build stage opensta)
+# (maximum frequency of the sky130 netlists of the syn_* targets)
+#======================================================
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      libtcl8.6 && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=opensta /opt/opensta/bin/sta /usr/local/bin/sta
 
 #======================================================
 # Toolchain for PicoBlaze (build stage picoblaze-toolchain)
