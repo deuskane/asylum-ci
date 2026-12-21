@@ -31,8 +31,9 @@ The image is built from [docker/Dockerfile](docker/Dockerfile) by [build-docker.
 | RISC-V GCC | Ubuntu `gcc-riscv64-unknown-elf`, `$RISCV_PREFIX` | rvcc generator (WardRV, PicoSoC firmware) |
 | PicoBlaze SDCC and picoasm | built from [asylum-utils-generators](https://github.com/deuskane/asylum-utils-generators) (pinned commit), `$PBCC_HOME` | pbcc generator (OpenBlaze8 firmware) |
 | OpenOCD, gdb-multiarch | Ubuntu packages | WardRV debug unit co-simulation |
+| OpenSTA | 3.2.0 (pinned commit, built with CUDD 3.0.0), `sta` | static timing analysis of the sky130 netlists (maximum frequency) |
 
-The two build stages (the ghdl-yosys-plugin, and the PicoBlaze toolchain) do not end up in the image: only their output is copied.
+The three build stages (the ghdl-yosys-plugin, the PicoBlaze toolchain and OpenSTA) do not end up in the image: only their output is copied (the `sta` binary: CUDD is linked statically, its only runtime dependency is `libtcl8.6`).
 
 ## Using it in an IP
 
@@ -117,7 +118,7 @@ docker run --rm -v "$PWD":/workspace -w /workspace ghcr.io/deuskane/asylum-env:l
 
 ## Updating the image
 
-1. Change the pinned version in the `ARG` lines at the top of [docker/Dockerfile](docker/Dockerfile) (GHDL image, Yosys, plugin commit, generators commit, sky130 commit and checksum).
+1. Change the pinned version in the `ARG` lines at the top of [docker/Dockerfile](docker/Dockerfile) (GHDL image, Yosys, plugin commit, generators commit, sky130 commit and checksum, OpenSTA and CUDD commits).
 2. Build and run an IP regression locally with the new image (`make nonreg` in the IP).
 3. Merge into `main`: build-docker.yml publishes the new `latest`, and every IP uses it on its next CI run.
 
