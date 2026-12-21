@@ -12,6 +12,8 @@ ARG SKY130_FD_SC_HD_COMMIT=9cb2d7cb8ed4619094263614039a61b6b2d22a88
 ARG OPENSTA_COMMIT=cff148051c1ac0eef12cebe16b2bef7ff78ae849
 # CUDD (BDD package needed by OpenSTA, BSD) : commit of the tag 3.0.0
 ARG CUDD_COMMIT=f54f533303640afd5dbe47a05ebeabb3066f2a25
+# nextpnr-ecp5 of Ubuntu 24.04 (noble, same generation as its Yosys 0.33)
+ARG NEXTPNR_VERSION=0.6-3build5
 
 #======================================================
 # Build stage : GHDL plugin for Yosys (ghdl.so)
@@ -112,6 +114,7 @@ RUN git clone https://github.com/The-OpenROAD-Project/OpenSTA.git /OpenSTA && \
 FROM ${GHDL_IMAGE}
 ARG YOSYS_VERSION
 ARG SKY130_FD_SC_HD_COMMIT
+ARG NEXTPNR_VERSION
 
 #======================================================
 # Run fusesoc and gcc tools for RISC-V
@@ -211,6 +214,16 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --from=opensta /opt/opensta/bin/sta /usr/local/bin/sta
+
+#======================================================
+# FPGA place and route : nextpnr-ecp5 (Lattice ECP5, chip databases of
+# Project Trellis included)
+# (maximum frequency of the syn_* targets after place and route)
+#======================================================
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      nextpnr-ecp5=${NEXTPNR_VERSION} && \
+    rm -rf /var/lib/apt/lists/*
 
 #======================================================
 # Toolchain for PicoBlaze (build stage picoblaze-toolchain)
