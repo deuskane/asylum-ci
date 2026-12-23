@@ -72,6 +72,8 @@ jobs:
 | `name` | (required) | Target, run as `make <name>` |
 | `step` | `setup build run` | FuseSoC steps, passed as `STEP` |
 
+On a pull request, a new commit cancels the jobs of the previous commit that are still waiting or running, target by target. The runs on `main` are never cancelled.
+
 The job registers the [asylum-cores](https://github.com/deuskane/asylum-cores) FuseSoC library, so the IP finds its dependencies at the imported versions. It also uploads, even when the target fails, an artifact `ci-logs-<target>` with the `log/` directory and the OpenOCD and GDB logs of the co-simulations (`openocd.log`, `gdb.log` of the work root, written by the co-simulation kit `asylum:verification:openocd`: a failed testbench check skips its post-run hook, which prints them).
 
 ## Badges
